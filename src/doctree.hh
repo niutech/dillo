@@ -22,6 +22,7 @@ class DoctreeNode {
          pseudo = NULL;
          id = NULL;
          element = 0;
+         num = 0;
       };
 
       ~DoctreeNode () {

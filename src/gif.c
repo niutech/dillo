@@ -1005,7 +1005,7 @@ static size_t Gif_process_bytes(DilloGif *gif, const uchar_t *ibuf,
          break;
       ibuf += mysize;
       tmp_bufsize -= mysize;
-      /* fallthrough */
+      break;
    default:
       /* error - just consume all input */
       tmp_bufsize = 0;

@@ -975,9 +975,7 @@ static int Html_charref_comp(const void *a, const void *b)
  */
 static Charref_t *Html_charref_search(char *key)
 {
-   Charref_t RefKey;
-
-   RefKey.ref = key;
+   Charref_t RefKey = { key, NULL, NULL };
    return (Charref_t*) bsearch(&RefKey, Charrefs, NumRef,
                        sizeof(Charref_t), Html_charref_comp);
 }

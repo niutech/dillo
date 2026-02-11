@@ -1001,7 +1001,7 @@ static void Tls_handshake(int fd, int connkey)
 
             MSG("%s", URL_AUTHORITY(conn->url));
             if (URL_PORT(conn->url) != URL_HTTPS_PORT)
-               MSG(":%d", URL_PORT(conn->url));
+               MSG(":%d", (int)URL_PORT(conn->url));
             MSG(" %s, cipher %s\n", version, cipher);
          }
          if (srv->cert_status == CERT_STATUS_USER_ACCEPTED ||

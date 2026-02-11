@@ -34,7 +34,7 @@ bitvec_t *a_Bitvec_new(int num_bits)
  */
 void a_Bitvec_clear(bitvec_t *bvec)
 {
-   memset(bvec->vec, 0, sizeof(uchar_t) * bvec->len/BVEC_SIZE + 1);
+   memset(bvec->vec, 0, (bvec->len / BVEC_SIZE + 1) * sizeof(BVEC_TYPE));
 }
 
 /**

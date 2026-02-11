@@ -1117,7 +1117,7 @@ bool CssParser::parseValue(CssPropertyName prop,
       // they can be used for a horizontal (h[i]) or vertical (v[i]) position
       // (or both). When neither h[i] or v[i] is set, pos[i] is undefined.
       for (i = 0; i < 2; i++) {
-         CssValueType typeTmp;
+         CssValueType typeTmp = CSS_TYPE_UNUSED;
          // tokenMatchesProperty will, for CSS_PROPERTY_BACKGROUND_POSITION,
          // work on both parts, since they are exchangeable.
          if (tokenMatchesProperty (CSS_PROPERTY_BACKGROUND_POSITION,

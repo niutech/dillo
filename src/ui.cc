@@ -1134,7 +1134,7 @@ void UI::findbar_toggle(bool add)
  */
 void UI::panels_toggle()
 {
-   int hide = StatusBar->visible();
+   int hide = StatusBar ? StatusBar->visible() : 0;
 
    // hide/show panels
    init_sizes();

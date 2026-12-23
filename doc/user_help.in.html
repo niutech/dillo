@@ -547,12 +547,23 @@ The action can be: <code>DENY</code> to ignore cookies,
 to disk and <code>ACCEPT</code> to accept and store cookies in disk (this will
 allow sites to track you over time).
 <p>
+After modifying the cookiesrc file, use the <code>dpidc stop</code> command to
+stop the cookies plugin and force it to load the new configuration. <b>Until the
+cookies plugin is not restarted, it will continue to use the old settings.</b>
+You don't need to restart Dillo for the settings to take effect.
+<p>
 When the cookies plugin exits, only the accepted cookies by <code>ACCEPT</code>
 are saved to
 <a href="file:~/.dillo/cookies.txt"><code>~/.dillo/cookies.txt</code></a>,
 and ACCEPT_SESSION cookies are
 forgotten. The cookies plugin normally exits after a period of inactivity, but
 you can force it to exit with the command <code>dpidc stop</code>.
+<p>
+To remove or edit persistent cookies (those with ACCEPT) first close all Dillo
+processes and then stop the cookies plugin with <code>dpidc stop</code>. After
+that, you can erase or edit the <code>~/.dillo/cookies.txt</code> file with a
+text editor. In the next start of Dillo, the new persistent cookies will be
+loaded from disk.
 <p>
 Here is an example <code>cookiesrc</code> file:
 <pre>
@@ -749,10 +760,10 @@ service.</p>
 
 <p>Plugins can be written in <em>any programming language</em> and they 
 interact with the browser using the 
-<a href="https://dillo-browser.github.io/old/dpi1.html">DPI protocol</a>. A
-<a href="https://dillo-browser.github.io/#plugins">list of plugins</a>
+<a href="https://dillo-browser.org/old/dpi1.html">DPI protocol</a>. A
+<a href="https://dillo-browser.org/#plugins">list of plugins</a>
 is available on the Dillo website. Some plugins are just a 
-<a href="https://raw.githubusercontent.com/dillo-browser/dillo-plugin-man/master/man.filter.dpi">few 
+<a href="https://git.dillo-browser.org/plugins/man/tree/man.filter.dpi">few 
 lines of shell script</a>, so you are encouraged to read them to learn how to
 write your own plugins. Plugins are searched by looking for files that end with
 the <code>.dpi</code> extension (or <code>.dpi.exe</code> in Windows) in
@@ -778,7 +789,7 @@ the
 Plugins may have other software dependencies required for it to work.</p>
 
 <p>Here is an example of how to manually install the
-<a href="https://github.com/dillo-browser/dillo-plugin-gemini">Gemini protocol plugin</a>
+<a href="ihttps://git.dillo-browser.org/plugins/gemini/">Gemini protocol plugin</a>
 (it comes with a Makefile that automates the process, so this is not necessary),
 which is a filter plugin written in shell script:</p>
 <pre>
@@ -796,7 +807,7 @@ by Dillo.</p>
 <h3 id="bug-meter">Bug Meter</h3>
 <p>
 Dillo includes a
-<a 	href='https://dillo-browser.github.io/old/help/bug_meter.html'>bug meter</a>
+<a href='https://dillo-browser.org/old/help/bug_meter.html'>bug meter</a>
 which shows the number of detected bugs inside the page. The bugs are caught at
 parsing time, so the error messages also show the line where they occur and
 provide a hint of what was expected instead.
@@ -810,13 +821,12 @@ to see the messages, right-click for a menu to open other HTML validators.
 
 <h3 id="remote-control">Remote control</h3>
 <p>
-Dillo can be build with experimental support for remote control using the flag
-<code>--enable-control-socket</code> at configure time. Notice that this
-feature is <em>experimental</em> and the command names or behavior can change in
-future versions. When enabled, the <code>dilloc</code> program is also built,
-which allows the remote control of dillo given its PID using a UNIX socket. By
-default, the first process that replies is used. The environment variable
-<code>DILLO_PID</code> can be used to select which instance of dillo to use.
+Dillo is built with support for remote control by default (can be disabled using
+the flag <code>--disable-control-socket</code> at configure time). When enabled,
+the <code>dilloc</code> program is also built, which allows the remote control
+of dillo given its PID using a UNIX socket. By default, the first process that
+replies is used. The environment variable <code>DILLO_PID</code> can be used to
+select which instance of dillo to use.
 
 <p>
 The dilloc program sends commands to dillo and prints the response in the
@@ -904,7 +914,6 @@ The list of default bindings is given in the following table.
 <footer>
 <p>This manual has been written in HTML <em>by hand</em> using Vim.<br>
 If you find any issue, please report it via
-<a href="https://github.com/dillo-browser/dillo/issues/new">GitHub</a> or
 <a href="mailto:dillo-dev@mailman3.com">email</a>.
 </footer>
 </div>

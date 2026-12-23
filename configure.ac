@@ -1,6 +1,6 @@
 dnl Process this file with aclocal, autoconf and automake.
 
-AC_INIT([dillo], [3.2.0])
+AC_INIT([dillo], [3.3.0-rc1])
 
 dnl Detect the canonical target build environment
 AC_CANONICAL_TARGET
@@ -124,9 +124,9 @@ AC_ARG_WITH([ca-certs-dir],
   CA_CERTS_DIR=$withval)
 
 AC_ARG_ENABLE([control-socket],
-  [AS_HELP_STRING([--enable-control-socket], [Allow remote control of the browser via a UNIX socket (experimental)])],
+  [AS_HELP_STRING([--disable-control-socket], [Disable remote control of the browser via a UNIX socket with dilloc])],
   [enable_control_socket=$enableval],
-  [enable_control_socket=no])
+  [enable_control_socket=yes])
 
 dnl Developer options
 
@@ -139,6 +139,16 @@ AC_ARG_ENABLE([rtfl],
   [AS_HELP_STRING([--enable-rtfl], [Print low-level RTFL messages for debugging the renderer. Adds very large slowdown (for developers only)])],
   [enable_rtfl=$enableval],
   [enable_rtfl=no])
+
+AC_ARG_ENABLE([experimental-fltk],
+  [AS_HELP_STRING([--enable-experimental-fltk], [Enable experimental FLTK >= 1.4 support (expect graphical glitches)])],
+  [enable_experimental_fltk=$enableval],
+  [enable_experimental_fltk=no])
+
+AC_ARG_VAR(FLTK_CONFIG,   [Absolute path to fltk-config program])
+AC_ARG_VAR(FLTK_CFLAGS,   [Set flags to build C code with FLTK])
+AC_ARG_VAR(FLTK_CXXFLAGS, [Set flags to build C++ code with FLTK])
+AC_ARG_VAR(FLTK_LIBS,     [Set flags to link with FLTK])
 
 if test "x$enable_ssl" = "xno"; then
   AC_MSG_ERROR([The flag --disable-ssl is deprecated, use --disable-tls])
@@ -229,26 +239,51 @@ if test "$ac_cv_socklen_t" != "socklen_t"; then
 fi
 
 
-dnl -------------------------
-dnl Test for FLTK 1.3 library
-dnl -------------------------
+dnl ---------------------------
+dnl Test for FLTK >=1.3 library
+dnl ---------------------------
 dnl
 dnl For debugging and to be user friendly
 AC_PATH_PROGS(FLTK_CONFIG,[fltk-config1.3 fltk-config])
-AC_MSG_CHECKING([FLTK 1.3])
+AC_MSG_CHECKING([FLTK version])
 fltk_version="`$FLTK_CONFIG --version 2>/dev/null`"
+
+dnl Make sure the version is OK
 case $fltk_version in
-  1.3.*) AC_MSG_RESULT(yes)
-         LIBFLTK_CXXFLAGS=`$FLTK_CONFIG --cxxflags`
-         LIBFLTK_CFLAGS=`$FLTK_CONFIG --cflags`
-         LIBFLTK_LIBS=`$FLTK_CONFIG --ldflags`;;
-  1.4.*) AC_MSG_RESULT(no)
-         AC_MSG_ERROR([FLTK $fltk_version not supported yet; use FLTK 1.3]);;
-  ?*)    AC_MSG_RESULT(no)
-         AC_MSG_ERROR(FLTK 1.3 required; version found: $fltk_version);;
-  *)     AC_MSG_RESULT(no)
-         AC_MSG_ERROR(FLTK 1.3 required; fltk-config not found)
+  1.3.*)
+    AC_MSG_RESULT([yes ($fltk_version)])
+    ;;
+  1.4.*|1.5.*)
+    if test "x$enable_experimental_fltk" = "xyes"; then
+      AC_MSG_RESULT([yes ($fltk_version)])
+      AC_MSG_WARN([*** Using experimental FLTK support, expect graphical glitches. ***])
+    else
+      AC_MSG_RESULT([too new ($fltk_version)])
+      AC_MSG_NOTICE([Support for FLTK >= 1.4 is experimental and has known graphical issues])
+      AC_MSG_NOTICE([See: https://bug.dillo-browser.org/246/])
+      AC_MSG_NOTICE([Enable it with --enable-experimental-fltk if you are sure])
+      AC_MSG_ERROR([FLTK version $fltk_version not supported yet])
+    fi
+    ;;
+  ?*)
+    AC_MSG_RESULT(no)
+    AC_MSG_ERROR(FLTK 1.3 required; version found: $fltk_version)
+    ;;
+  *)
+    AC_MSG_RESULT(no)
+    AC_MSG_ERROR(FLTK 1.3 required; fltk-config not found)
 esac
+
+dnl Only set FLTK_* variables if not set (including to empty)
+if test -z "${FLTK_CFLAGS+set}"; then
+  FLTK_CFLAGS="`$FLTK_CONFIG --cflags`"
+fi
+if test -z "${FLTK_CXXFLAGS+set}"; then
+  FLTK_CXXFLAGS="`$FLTK_CONFIG --cxxflags`"
+fi
+if test -z "${FLTK_LIBS+set}"; then
+  FLTK_LIBS="`$FLTK_CONFIG --ldflags`"
+fi
 
 dnl -----------------------------------
 dnl Test for X11 (only on some systems)
@@ -257,8 +292,8 @@ AC_MSG_CHECKING([whether to link to X11])
 AC_LANG_PUSH([C++])
 old_libs=$LIBS
 old_cxxflags=$CXXFLAGS
-LIBS=$LIBFLTK_LIBS
-CXXFLAGS=$LIBFLTK_CXXFLAGS
+LIBS=$FLTK_LIBS
+CXXFLAGS=$FLTK_CXXFLAGS
 AC_RUN_IFELSE([AC_LANG_PROGRAM([[
 #define FL_INTERNALS
 #include <FL/x.H>
@@ -312,6 +347,7 @@ dnl ----------------
 dnl Test for libwebp
 dnl ----------------
 dnl
+webp_ok=no
 if test "x$enable_webp" = "xyes"; then
   AC_CHECK_HEADER(webp/decode.h, webp_ok=yes, webp_ok=no)
 
@@ -354,6 +390,7 @@ dnl ---------------
 dnl Test for brotli
 dnl ---------------
 dnl
+brotli_ok=no
 if test "x$enable_brotli" = "xyes"; then
   AC_CHECK_HEADER(brotli/decode.h, brotli_ok=yes, brotli_ok=no)
 
@@ -703,32 +740,42 @@ if test "x$enable_ipv6" = "xyes"; then
   AC_DEFINE([ENABLE_IPV6], [1], [Enable IPv6 support])
 fi
 
-dnl ----------
-dnl HTML tests
-dnl ----------
+dnl ------------
+dnl Render tools
+dnl ------------
 dnl
-html_tests_ok=no
-if test "x$enable_html_tests" = "xyes" ; then
-  html_tests_ok=yes
+render_tools_ok=no
+if test "x$enable_html_tests" = "xyes" -o "x$enable_control_socket" = "xyes"; then
+  render_tools_ok=yes
   AC_CHECK_PROG(xvfb_ok, Xvfb, yes, no)
   AC_CHECK_PROG(xwd_ok, xwd, yes, no)
   AC_CHECK_PROG(xwininfo_ok, xwininfo, yes, no)
   AC_CHECK_PROG(convert_ok, convert, yes, no)
 
   if test "x$xvfb_ok" != "xyes"; then
-    html_tests_ok=no
+    render_tools_ok=no
   fi
   if test "x$xwd_ok" != "xyes"; then
-    html_tests_ok=no
+    render_tools_ok=no
   fi
   if test "x$xwininfo_ok" != "xyes"; then
-    html_tests_ok=no
+    render_tools_ok=no
   fi
   if test "x$convert_ok" != "xyes"; then
-    html_tests_ok=no
+    render_tools_ok=no
   fi
-  if test "x$html_tests_ok" != "xyes"; then
+fi
+
+dnl ----------
+dnl HTML tests
+dnl ----------
+dnl
+html_tests_ok=no
+if test "x$enable_html_tests" = "xyes" ; then
+  if test "x$render_tools_ok" != "xyes"; then
     AC_MSG_ERROR([Cannot find all tools to enable HTML tests])
+  else
+    html_tests_ok=yes
   fi
 
   dnl Needs control socket
@@ -744,6 +791,7 @@ dnl --------------
 dnl Control socket
 dnl --------------
 unix_socket_ok=no
+enable_dilloc_tests=no
 if test "x$enable_control_socket" = "xyes"; then
   dnl Check that UNIX sockets are suppported.
   AC_MSG_CHECKING([for AF_UNIX socket support])
@@ -770,10 +818,17 @@ if test "x$enable_control_socket" = "xyes"; then
     AC_MSG_RESULT([no])
     AC_MSG_FAILURE([AF_UNIX socket test failed, cannot enable control socket])
   fi
+  dnl Needs render tools
+  if test "x$render_tools_ok" = "xyes"; then
+    enable_dilloc_tests=yes
+  else
+    AC_MSG_WARN([Missing render tools to enable dilloc tests, disabling])
+  fi
 else
   AC_MSG_NOTICE([Disabling control socket])
 fi
 AM_CONDITIONAL([ENABLE_CONTROL_SOCKET],  [test "x$enable_control_socket" = "xyes"])
+AM_CONDITIONAL([ENABLE_DILLOC_TESTS],  [test "x$enable_dilloc_tests" = "xyes"])
 
 dnl --------------------
 dnl Command line options
@@ -881,9 +936,9 @@ AC_SUBST(LIBSSL_LDFLAGS)
 AC_SUBST(LIBSSL_CPPFLAGS)
 AC_SUBST(LIBPTHREAD_LIBS)
 AC_SUBST(LIBPTHREAD_LDFLAGS)
-AC_SUBST(LIBFLTK_CXXFLAGS)
-AC_SUBST(LIBFLTK_CFLAGS)
-AC_SUBST(LIBFLTK_LIBS)
+AC_SUBST(FLTK_CXXFLAGS)
+AC_SUBST(FLTK_CFLAGS)
+AC_SUBST(FLTK_LIBS)
 AC_SUBST(LIBICONV_LIBS)
 AC_SUBST(LIBX11_LIBS)
 AC_SUBST(CA_CERTS_FILE)
@@ -915,6 +970,7 @@ _AS_ECHO([Developer options:])
 _AS_ECHO([])
 _AS_ECHO([  RTFL enabled : ${enable_rtfl}])
 _AS_ECHO([  HTML tests   : ${html_tests_ok}])
+_AS_ECHO([  Dilloc tests : ${enable_dilloc_tests}])
 _AS_ECHO([])
 _AS_ECHO([Configuration summary:])
 _AS_ECHO([])
@@ -922,6 +978,11 @@ _AS_ECHO([  CC      : ${CC}])
 _AS_ECHO([  CFLAGS  : ${CFLAGS}])
 _AS_ECHO([  CXX     : ${CXX}])
 _AS_ECHO([  CXXFLAGS: ${CXXFLAGS}])
+_AS_ECHO([])
+_AS_ECHO([  FLTK_CONFIG  : ${FLTK_CONFIG}])
+_AS_ECHO([  FLTK_CFLAGS  : ${FLTK_CFLAGS}])
+_AS_ECHO([  FLTK_CXXFLAGS: ${FLTK_CFLAGS}])
+_AS_ECHO([  FLTK_LIBS    : ${FLTK_LIBS}])
 _AS_ECHO([])
 _AS_ECHO([  TLS enabled: ${tls_ok}])
 _AS_ECHO([  TLS library: ${tls_impl}])
@@ -938,5 +999,5 @@ _AS_ECHO([  SVG enabled    : ${enable_svg}])
 _AS_ECHO([  WEBP enabled   : ${webp_ok}])
 _AS_ECHO([  Brotli enabled : ${brotli_ok}])
 _AS_ECHO([  IPv6 enabled   : ${enable_ipv6}])
-_AS_ECHO([  Control socket : ${enable_control_socket} (experimental)])
+_AS_ECHO([  Control socket : ${enable_control_socket}])
 _AS_ECHO([])

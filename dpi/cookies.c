@@ -5,6 +5,7 @@
  * Copyright 2001 Lars Clausen   <lrclause@cs.uiuc.edu>
  *                Jörgen Viksell <jorgen.viksell@telia.com>
  * Copyright 2002-2007 Jorge Arellano Cid <jcid@dillo.org>
+ * Copyright 2026 Rodrigo Arias Mallo <rodarima@gmail.com>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -745,7 +746,7 @@ static void Cookies_add_cookie(CookieData_t *cookie)
        * Don't add an expired cookie. Whether expiring now == expired, exactly,
        * is arguable, but we definitely do not want to add a Max-Age=0 cookie.
        */
-      _MSG("Goodbye, cookie %s=%s d:%s p:%s\n", cookie->name,
+      MSG("Ignoring expired cookie %s=%s d:%s p:%s\n", cookie->name,
            cookie->value, cookie->domain, cookie->path);
       Cookies_free_cookie(cookie);
    } else {
@@ -938,23 +939,24 @@ static CookieData_t *Cookies_parse(char *cookie_str, const char *server_date)
          if (dIsdigit(*value) || *value == '-') {
             long age;
             time_t now = time(NULL);
-            struct tm *tm = gmtime(&now);
 
             errno = 0;
             age = (*value == '-') ? 0 : strtol(value, NULL, 10);
 
-            if (errno == ERANGE ||
-                (age > 0 && (age > INT_MAX - tm->tm_sec))) {
-               /* let's not overflow */
-               tm->tm_sec = INT_MAX;
-            } else {
-               tm->tm_sec += age;
-            }
-            cookie->expires_at = mktime(tm);
-            if (age > 0 && cookie->expires_at == (time_t) -1) {
-               cookie->expires_at = cookies_future_time;
-            }
-            _MSG("Cookie to expire at %s", ctime(&cookie->expires_at));
+            /* Don't store for more than a year */
+            long one_year = 31536000L; // 365 * 24 * 3600;
+
+            /* Limit age to a sensible value */
+            if (errno == ERANGE || age > one_year)
+               age = one_year;
+
+            /* No negative age */
+            if (age < 0)
+               age = 0L;
+
+            cookie->expires_at = now + age;
+
+            _MSG("Cookie (from age) to expire at %s", ctime(&cookie->expires_at));
             expires = max_age = TRUE;
          }
          dFree(value);
@@ -975,7 +977,7 @@ static CookieData_t *Cookies_parse(char *cookie_str, const char *server_date)
                    */
                   cookie->expires_at = cookies_future_time;
                }
-               _MSG("Cookie to expire at %s", ctime(&cookie->expires_at));
+               _MSG("Cookie (from Expires) to expire at %s", ctime(&cookie->expires_at));
                dFree(tm);
             } else {
                cookie->expires_at = (time_t) -1;

@@ -2,7 +2,7 @@
  * File: uicmd.cc
  *
  * Copyright (C) 2005-2011 Jorge Arellano Cid <jcid@dillo.org>
- * Copyright (C) 2024-2025 Rodrigo Arias Mallo <rodarima@gmail.com>
+ * Copyright (C) 2024-2026 Rodrigo Arias Mallo <rodarima@gmail.com>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -754,6 +754,9 @@ static char *UIcmd_find_search_str(const char *str)
          const char *search =
             (const char *)dList_nth_data(prefs.search_urls, p);
          if (search && dStrnAsciiCasecmp(str, search, len) == 0) {
+            /* Are we partially matching another entry? */
+            if (search[len] != ' ')
+               continue;
             prefs.search_url_idx = p;
             url = UIcmd_make_search_str(str + len + 1);
             break;
@@ -1612,6 +1615,17 @@ void a_UIcmd_set_page_title(BrowserWindow *bw, const char *label)
       // This is the focused bw, set window title
       UIcmd_set_window_labels(BW2UI(bw)->window(), title);
    }
+}
+
+/*
+ * Get page title based on the current location URL, NULL if empty.
+ */
+const char *a_UIcmd_get_page_title(BrowserWindow *bw)
+{
+   DilloUrl *url = a_Url_new(a_UIcmd_get_location_text(bw), NULL);
+   const char *title = a_History_get_title_by_url(url, 0);
+   a_Url_free(url);
+   return title;
 }
 
 /*

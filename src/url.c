@@ -448,22 +448,36 @@ DilloUrl* a_Url_new(const char *url_str, const char *base_url)
    }
 
    if (switch_to_https) {
-      const char *const scheme = "https";
+      Dstr *new_uri = dStr_sized_new(128);
+      int port = (url->port == URL_HTTP_PORT) ? URL_HTTPS_PORT : url->port;
+      const char *auth = url->authority;
+      Dstr *auth_tmp = NULL;
 
-      url->scheme = scheme;
-      if (url->port == URL_HTTP_PORT)
-         url->port = URL_HTTPS_PORT;
-
-      if (url->authority) {
-         int len = strlen(url->authority);
-
-         if (len >= 3 && !strcmp(url->authority + len-3, ":80")) {
-            strcpy((char *)url->authority + len-2, "443");
+      if (auth && port == URL_HTTPS_PORT) {
+         int len = strlen(auth);
+         if (len >= 3 && !strcmp(auth + len - 3, ":80")) {
+            auth_tmp = dStr_new("");
+            dStr_append_l(auth_tmp, auth, len - 2);
+            dStr_append(auth_tmp, "443");
+            auth = auth_tmp->str;
          }
       }
-      
-      dStr_free(url->url_string, TRUE);
-      url->url_string = NULL;
+
+      dStr_sprintf(new_uri, "https:%s%s%s%s%s%s%s%s",
+                   auth ? "//" : "",
+                   auth ? auth : "",
+                   (auth && (!url->path || *url->path != '/')) ? "/" : "",
+                   url->path ? url->path : "",
+                   url->query ? "?" : "",
+                   url->query ? url->query : "",
+                   url->fragment ? "#" : "",
+                   url->fragment ? url->fragment : "");
+
+      a_Url_free(url);
+      url = a_Url_new(new_uri->str, NULL);
+      dStr_free(new_uri, TRUE);
+      if (auth_tmp)
+         dStr_free(auth_tmp, TRUE);
    }
 
    return url;

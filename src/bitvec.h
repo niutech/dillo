@@ -4,7 +4,7 @@
 #include "d_size.h"
 
 #define BVEC_TYPE uchar_t
-#define BVEC_SIZE sizeof(BVEC_TYPE)
+#define BVEC_SIZE (sizeof(BVEC_TYPE) * 8)
 
 typedef struct {
    BVEC_TYPE *vec;
